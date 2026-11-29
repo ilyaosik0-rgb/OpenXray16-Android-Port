@@ -42,6 +42,19 @@ namespace
 constexpr const char* LogTag = "OpenXRay";
 float androidViewDistanceScale = 1.f;
 
+void CopyWorldRotation(const Fmatrix& matrix, float (&rotation)[9])
+{
+    rotation[0] = matrix._11;
+    rotation[1] = matrix._12;
+    rotation[2] = matrix._13;
+    rotation[3] = matrix._21;
+    rotation[4] = matrix._22;
+    rotation[5] = matrix._23;
+    rotation[6] = matrix._31;
+    rotation[7] = matrix._32;
+    rotation[8] = matrix._33;
+}
+
 struct AndroidLevelVertexBuffer
 {
     std::vector<AndroidVulkanWorldVertex> vertices;
@@ -1353,6 +1366,7 @@ void AndroidVulkanRenderDevice::add_Visual(
         worldViewProjection.mul(fullTransform, transform);
         std::memcpy(draw.worldViewProjection, &worldViewProjection._11,
             sizeof(draw.worldViewProjection));
+        CopyWorldRotation(transform, draw.worldRotation);
         dynamicDraws.push_back(draw);
     }
 }
@@ -1491,8 +1505,10 @@ void AndroidVulkanRenderDevice::Render()
                 continue;
             Fmatrix worldViewProjection;
             worldViewProjection.mul(Device.mFullTransform, draw.transform);
+            float worldRotation[9];
+            CopyWorldRotation(draw.transform, worldRotation);
             renderer.SubmitWorldMesh(levelMesh, draw.firstIndex, draw.indexCount,
-                draw.vertexOffset, &worldViewProjection._11, draw.texture,
+                draw.vertexOffset, &worldViewProjection._11, worldRotation, draw.texture,
                 draw.lightmapTexture, draw.hemiTexture, draw.detailTexture,
                 draw.detailScale, draw.materialFlags);
             ++visibleLevelDraws;
@@ -1502,11 +1518,11 @@ void AndroidVulkanRenderDevice::Render()
     {
         if (model.mesh != 0 && model.drawIndexCount != 0)
             renderer.SubmitWorldMesh(model.mesh, 0, model.drawIndexCount, 0,
-                &Device.mFullTransform._11, model.texture, 0, 0, 0, 1.f, 8u | 16u);
+                &Device.mFullTransform._11, nullptr, model.texture, 0, 0, 0, 1.f, 8u | 16u);
     }
     for (const DynamicDraw& draw : dynamicDraws)
         renderer.SubmitWorldMesh(draw.mesh, 0, draw.indexCount, 0,
-            draw.worldViewProjection, draw.texture, 0, 0, 0, 1.f,
+            draw.worldViewProjection, draw.worldRotation, draw.texture, 0, 0, 0, 1.f,
             draw.materialFlags | (draw.hud ? 4u : 0u));
 
     if (frameIndex != 0 && frameIndex % 300 == 0)
