@@ -29,7 +29,19 @@ jobs:
         run: ./misc/android/apply-submodule-patches.ps1
       - name: Build Shadow of Chernobyl ARM64 APK
         shell: pwsh
-        run: ./android/gradlew.bat -p android --no-daemon assembleDebug
+        run: |
+          ./android/gradlew.bat -p android --no-daemon --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g' assembleDebug *> gradle-build.log
+          $result = $LASTEXITCODE
+          if ($result) {
+            Select-String -Path gradle-build.log -Pattern 'fatal error:|: error:|FAILED:|ld.lld: error:|ninja: error:' | Select-Object -First 30 | ForEach-Object { Write-Output "::error::$($_.Line)" }
+            Get-Content gradle-build.log -Tail 40
+          }
+          exit $result
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-log
+          path: gradle-build.log
       - name: Check engine libraries in APK
         shell: pwsh
         run: |
