@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/android-toolchain.yml'
+      - 'Externals/LuaJIT-proj/**'
       - 'android/**'
       - 'misc/android/**'
 permissions:
